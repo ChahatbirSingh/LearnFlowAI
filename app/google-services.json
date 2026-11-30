@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "131451615472",
+    "project_id": "learnflowai-680de",
+    "storage_bucket": "learnflowai-680de.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:131451615472:android:1d748fb4ff3f26c434aa35",
+        "android_client_info": {
+          "package_name": "week11.st1862.finalproject"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAYqc6CMED4wG5WWUiUpm4x3qCIH0UuuSU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
