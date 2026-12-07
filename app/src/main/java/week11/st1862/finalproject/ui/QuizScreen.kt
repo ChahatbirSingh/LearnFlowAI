@@ -11,8 +11,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -34,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,26 +59,29 @@ fun QuizScreen(
     learningVm: LearningViewModel
 ) {
     val questions = remember(topicId) { QuizBank.getQuestionsForTopic(topicId) }
-    var currentIndex by remember { mutableIntStateOf(0) }
-    var selectedOptionIndex by remember { mutableIntStateOf(-1) }
-    var correctAnswersCount by remember { mutableIntStateOf(0) }
-    var quizFinished by remember { mutableStateOf(false) }
+    var currentIndex by rememberSaveable { mutableIntStateOf(0) }
+    var selectedOptionIndex by rememberSaveable { mutableIntStateOf(-1) }
+    var correctAnswersCount by rememberSaveable { mutableIntStateOf(0) }
+    var quizFinished by rememberSaveable { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(BackgroundSlate)
+            .navigationBarsPadding()
     ) {
         // Top Header
         Surface(
             color = HeaderBlue,
             shape = RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 20.dp),
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -89,7 +95,7 @@ fun QuizScreen(
 
                 Text(
                     text = "Topic: $topicName",
-                    fontSize = 20.sp,
+                    fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color.White
                 )
@@ -98,15 +104,16 @@ fun QuizScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
         if (quizFinished) {
-            val scorePercent = (correctAnswersCount * 100) / questions.size
+            val scorePercent = if (questions.isNotEmpty()) (correctAnswersCount * 100) / questions.size else 0
 
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(24.dp),
+                    .verticalScroll(rememberScrollState())
+                    .padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
@@ -170,13 +177,13 @@ fun QuizScreen(
                 }
             }
         } else {
-            val currentQuestion = questions[currentIndex]
+            val currentQuestion = questions.getOrNull(currentIndex) ?: questions.first()
 
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(20.dp)
-                    .verticalScroll(rememberScrollState()),
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
                 Column {
@@ -203,7 +210,7 @@ fun QuizScreen(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(24.dp))
+                    Spacer(modifier = Modifier.height(20.dp))
 
                     // Options
                     currentQuestion.options.forEachIndexed { index, optionText ->
@@ -236,7 +243,9 @@ fun QuizScreen(
 
                 // Bottom Row
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 16.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
