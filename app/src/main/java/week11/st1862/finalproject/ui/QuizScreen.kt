@@ -1,0 +1,291 @@
+package week11.st1862.finalproject.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import week11.st1862.finalproject.model.QuizBank
+import week11.st1862.finalproject.viewmodel.LearningViewModel
+
+private val HeaderBlue = Color(0xFF1E3A5F)
+private val BrandBlue = Color(0xFF2563EB)
+private val BackgroundSlate = Color(0xFFF8FAFC)
+
+@Composable
+fun QuizScreen(
+    topicId: String,
+    topicName: String,
+    learningVm: LearningViewModel
+) {
+    val questions = remember(topicId) { QuizBank.getQuestionsForTopic(topicId) }
+    var currentIndex by remember { mutableIntStateOf(0) }
+    var selectedOptionIndex by remember { mutableIntStateOf(-1) }
+    var correctAnswersCount by remember { mutableIntStateOf(0) }
+    var quizFinished by remember { mutableStateOf(false) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(BackgroundSlate)
+    ) {
+        // Top Header
+        Surface(
+            color = HeaderBlue,
+            shape = RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 20.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                IconButton(onClick = { learningVm.navigateToDashboard() }) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Back",
+                        tint = Color.White
+                    )
+                }
+
+                Text(
+                    text = "Topic: $topicName",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
+
+                DifficultyChip(level = "Medium")
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        if (quizFinished) {
+            val scorePercent = (correctAnswersCount * 100) / questions.size
+
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Card(
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = "Quiz Completed!",
+                            fontSize = 24.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF1E293B)
+                        )
+
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        Text(
+                            text = "$scorePercent%",
+                            fontSize = 48.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = BrandBlue
+                        )
+
+                        Text(
+                            text = "You scored $correctAnswersCount out of ${questions.size}",
+                            fontSize = 16.sp,
+                            color = Color(0xFF64748B)
+                        )
+
+                        Spacer(modifier = Modifier.height(24.dp))
+
+                        Button(
+                            onClick = { learningVm.navigateToDashboard() },
+                            shape = RoundedCornerShape(20.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = BrandBlue),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                        ) {
+                            Text("Back to Dashboard", fontWeight = FontWeight.Bold)
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        OutlinedButton(
+                            onClick = { learningVm.navigateToStudyPlan() },
+                            shape = RoundedCornerShape(20.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                        ) {
+                            Text("Generate AI Study Plan", fontWeight = FontWeight.Bold, color = BrandBlue)
+                        }
+                    }
+                }
+            }
+        } else {
+            val currentQuestion = questions[currentIndex]
+
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(20.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column {
+                    // Question Box
+                    Card(
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFFFEF3C7)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(20.dp)) {
+                            Text(
+                                text = "Question ${currentIndex + 1} of ${questions.size}",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFF92400E)
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = currentQuestion.question,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF78350F)
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(24.dp))
+
+                    // Options
+                    currentQuestion.options.forEachIndexed { index, optionText ->
+                        val isSelected = selectedOptionIndex == index
+                        val optionBg = if (isSelected) Color(0xFFDBEAFE) else Color.White
+                        val borderStroke = if (isSelected) BrandBlue else Color(0xFFE2E8F0)
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 6.dp)
+                                .clip(RoundedCornerShape(24.dp))
+                                .background(optionBg)
+                                .border(2.dp, borderStroke, RoundedCornerShape(24.dp))
+                                .clickable { selectedOptionIndex = index }
+                                .padding(vertical = 16.dp, horizontal = 20.dp),
+                            contentAlignment = Alignment.CenterStart
+                        ) {
+                            Text(
+                                text = optionText,
+                                fontSize = 16.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSelected) BrandBlue else Color(0xFF1E293B)
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(24.dp))
+
+                // Bottom Row
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // Progress dots
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        questions.indices.forEach { idx ->
+                            val dotColor = when {
+                                idx == currentIndex -> BrandBlue
+                                idx < currentIndex -> Color(0xFF93C5FD)
+                                else -> Color(0xFFCBD5E1)
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(if (idx == currentIndex) 12.dp else 8.dp)
+                                    .background(dotColor, CircleShape)
+                            )
+                        }
+                    }
+
+                    Button(
+                        onClick = {
+                            if (selectedOptionIndex == currentQuestion.correctIndex) {
+                                correctAnswersCount++
+                            }
+                            selectedOptionIndex = -1
+
+                            if (currentIndex + 1 < questions.size) {
+                                currentIndex++
+                            } else {
+                                val scorePercent = (correctAnswersCount * 100) / questions.size
+                                learningVm.submitQuizResult(topicId, scorePercent)
+                                quizFinished = true
+                            }
+                        },
+                        enabled = selectedOptionIndex != -1,
+                        shape = RoundedCornerShape(20.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = BrandBlue),
+                        modifier = Modifier
+                            .width(130.dp)
+                            .height(48.dp)
+                    ) {
+                        Text(
+                            text = if (currentIndex + 1 == questions.size) "Finish" else "Submit",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.sp
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
