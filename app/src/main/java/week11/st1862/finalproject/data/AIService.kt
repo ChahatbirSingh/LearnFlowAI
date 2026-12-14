@@ -67,7 +67,7 @@ class AIService {
                 "question": "The question text here?",
                 "options": ["Option A", "Option B", "Option C", "Option D"],
                 "correctIndex": 0,
-                "explanation": "Brief explanation of why this is correct."
+                "explanation": "A short 1-sentence explanation of why this option is correct."
               }
             ]
         """.trimIndent()
@@ -94,12 +94,20 @@ class AIService {
                 for (j in 0 until optionsArray.length()) {
                     options.add(optionsArray.getString(j))
                 }
+
+                // Graceful fallback if explanation is missing
+                val explanation = if (jsonObj.has("explanation")) {
+                    jsonObj.getString("explanation")
+                } else {
+                    "No further explanation provided."
+                }
+
                 questions.add(
                     QuizQuestion(
                         question = jsonObj.getString("question"),
                         options = options,
                         correctIndex = jsonObj.getInt("correctIndex"),
-                        explanation = jsonObj.getString("explanation")
+                        explanation = explanation
                     )
                 )
             }

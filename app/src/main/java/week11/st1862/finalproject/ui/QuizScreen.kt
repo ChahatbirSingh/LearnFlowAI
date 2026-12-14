@@ -22,6 +22,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -52,6 +54,8 @@ import week11.st1862.finalproject.viewmodel.LearningViewModel
 private val HeaderBlue = Color(0xFF1E3A5F)
 private val BrandBlue = Color(0xFF2563EB)
 private val BackgroundSlate = Color(0xFFF8FAFC)
+private val SuccessGreen = Color(0xFF16A34A)
+private val ErrorRed = Color(0xFFDC2626)
 
 @Composable
 fun QuizScreen(
@@ -146,13 +150,13 @@ fun QuizScreen(
                         modifier = Modifier.padding(24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text("Generation Error", fontWeight = FontWeight.Bold, color = Color(0xFFDC2626), fontSize = 18.sp)
+                        Text("Generation Error", fontWeight = FontWeight.Bold, color = ErrorRed, fontSize = 18.sp)
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(text = quizError ?: "", color = Color(0xFF991B1B), textAlign = TextAlign.Center)
                         Spacer(modifier = Modifier.height(24.dp))
                         Button(
                             onClick = { learningVm.navigateToDashboard() },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626))
+                            colors = ButtonDefaults.buttonColors(containerColor = ErrorRed)
                         ) {
                             Text("Go Back")
                         }
@@ -174,7 +178,7 @@ fun QuizScreen(
                     Text(
                         text = "Error saving results:",
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFFDC2626)
+                        color = ErrorRed
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(text = repoError ?: "", color = Color(0xFF991B1B), fontSize = 14.sp)
@@ -203,6 +207,13 @@ fun QuizScreen(
                         modifier = Modifier.padding(24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
+                        Icon(
+                            imageVector = Icons.Default.CheckCircle,
+                            contentDescription = "Success",
+                            tint = SuccessGreen,
+                            modifier = Modifier.size(64.dp)
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
                         Text(
                             text = "Quiz Completed!",
                             fontSize = 24.sp,
@@ -225,7 +236,7 @@ fun QuizScreen(
                             color = Color(0xFF64748B)
                         )
 
-                        Spacer(modifier = Modifier.height(24.dp))
+                        Spacer(modifier = Modifier.height(32.dp))
 
                         Button(
                             onClick = { learningVm.navigateToDashboard() },
@@ -254,6 +265,7 @@ fun QuizScreen(
             }
         } else if (questions.isNotEmpty()) {
             val currentQuestion = questions.getOrNull(currentIndex) ?: questions.first()
+            val hasAnswered = selectedOptionIndex != -1
 
             Column(
                 modifier = Modifier
@@ -291,8 +303,28 @@ fun QuizScreen(
                     // Options
                     currentQuestion.options.forEachIndexed { index, optionText ->
                         val isSelected = selectedOptionIndex == index
-                        val optionBg = if (isSelected) Color(0xFFDBEAFE) else Color.White
-                        val borderStroke = if (isSelected) BrandBlue else Color(0xFFE2E8F0)
+                        val isCorrectOption = index == currentQuestion.correctIndex
+
+                        // Style logic based on if the user has locked in an answer
+                        val optionBg = if (hasAnswered) {
+                            when {
+                                isCorrectOption -> Color(0xFFDCFCE7) // Highlight correct in Green
+                                isSelected && !isCorrectOption -> Color(0xFFFEE2E2) // Highlight selected wrong in Red
+                                else -> Color.White
+                            }
+                        } else {
+                            if (isSelected) Color(0xFFDBEAFE) else Color.White
+                        }
+
+                        val borderStroke = if (hasAnswered) {
+                            when {
+                                isCorrectOption -> SuccessGreen
+                                isSelected && !isCorrectOption -> ErrorRed
+                                else -> Color(0xFFE2E8F0)
+                            }
+                        } else {
+                            if (isSelected) BrandBlue else Color(0xFFE2E8F0)
+                        }
 
                         Box(
                             modifier = Modifier
@@ -301,16 +333,64 @@ fun QuizScreen(
                                 .clip(RoundedCornerShape(24.dp))
                                 .background(optionBg)
                                 .border(2.dp, borderStroke, RoundedCornerShape(24.dp))
-                                .clickable(enabled = !isSubmitting) { selectedOptionIndex = index }
+                                .clickable(enabled = !hasAnswered && !isSubmitting) {
+                                    selectedOptionIndex = index
+                                    if (index == currentQuestion.correctIndex) {
+                                        correctAnswersCount++
+                                    }
+                                }
                                 .padding(vertical = 16.dp, horizontal = 20.dp),
                             contentAlignment = Alignment.CenterStart
                         ) {
                             Text(
                                 text = optionText,
                                 fontSize = 16.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSelected) BrandBlue else Color(0xFF1E293B)
+                                fontWeight = if (isSelected || (hasAnswered && isCorrectOption)) FontWeight.Bold else FontWeight.Medium,
+                                color = if (hasAnswered) {
+                                    when {
+                                        isCorrectOption -> SuccessGreen
+                                        isSelected && !isCorrectOption -> ErrorRed
+                                        else -> Color(0xFF1E293B)
+                                    }
+                                } else {
+                                    if (isSelected) BrandBlue else Color(0xFF1E293B)
+                                }
                             )
+                        }
+                    }
+
+                    // Show explanation immediately after answering
+                    if (hasAnswered) {
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Card(
+                            shape = RoundedCornerShape(12.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFFF1F5F9)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.Top) {
+                                Icon(
+                                    imageVector = Icons.Default.Info,
+                                    contentDescription = "Info",
+                                    tint = BrandBlue,
+                                    modifier = Modifier.padding(top = 2.dp).size(20.dp)
+                                )
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column {
+                                    Text(
+                                        text = if (selectedOptionIndex == currentQuestion.correctIndex) "Correct!" else "Incorrect",
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (selectedOptionIndex == currentQuestion.correctIndex) SuccessGreen else ErrorRed,
+                                        fontSize = 15.sp
+                                    )
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = currentQuestion.explanation,
+                                        fontSize = 14.sp,
+                                        color = Color(0xFF334155),
+                                        lineHeight = 20.sp
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -343,13 +423,9 @@ fun QuizScreen(
 
                     Button(
                         onClick = {
-                            if (selectedOptionIndex == currentQuestion.correctIndex) {
-                                correctAnswersCount++
-                            }
-                            selectedOptionIndex = -1
-
                             if (currentIndex + 1 < questions.size) {
                                 currentIndex++
+                                selectedOptionIndex = -1 // Reset for next question
                             } else {
                                 val scorePercent = if (questions.isNotEmpty()) (correctAnswersCount * 100) / questions.size else 0
                                 learningVm.submitQuizResult(topicId, scorePercent) {
@@ -357,7 +433,7 @@ fun QuizScreen(
                                 }
                             }
                         },
-                        enabled = selectedOptionIndex != -1 && !isSubmitting,
+                        enabled = hasAnswered && !isSubmitting,
                         shape = RoundedCornerShape(20.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = BrandBlue),
                         modifier = Modifier
@@ -372,7 +448,7 @@ fun QuizScreen(
                             )
                         } else {
                             Text(
-                                text = if (currentIndex + 1 == questions.size) "Finish" else "Submit",
+                                text = if (currentIndex + 1 == questions.size) "Finish" else "Next",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 16.sp
                             )

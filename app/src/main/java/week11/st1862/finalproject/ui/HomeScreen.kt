@@ -21,12 +21,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.AlertDialog
@@ -66,6 +68,7 @@ private val BrandBlue = Color(0xFF1E3A5F)
 private val BrandAccent = Color(0xFFF97316)
 private val BackgroundSlate = Color(0xFFF8FAFC)
 private val FabBlue = Color(0xFF2563EB)
+private val SuccessGreen = Color(0xFF16A34A)
 
 @Composable
 fun HomeScreen(
@@ -75,7 +78,20 @@ fun HomeScreen(
 ) {
     val topics by learningVm.topics.collectAsState()
     val repoError by learningVm.repoError.collectAsState()
+    val currentFilter by learningVm.topicFilter.collectAsState()
     val weakestTopic = topics.minByOrNull { it.masteryScore }
+
+    val totalTopics = topics.size
+    val masteredTopics = topics.count { it.masteryScore >= 75 }
+    val avgMastery = if (totalTopics > 0) topics.sumOf { it.masteryScore } / totalTopics else 0
+
+    val filteredTopics = remember(topics, currentFilter) {
+        when (currentFilter) {
+            "Needs Work" -> topics.filter { it.masteryScore < 75 }
+            "Mastered" -> topics.filter { it.masteryScore >= 75 }
+            else -> topics
+        }
+    }
 
     var showAddDialog by remember { mutableStateOf(false) }
 
@@ -110,7 +126,7 @@ fun HomeScreen(
                 .fillMaxSize()
                 .background(BackgroundSlate)
                 .padding(innerPadding), // Uses Scaffold innerPadding
-            contentPadding = PaddingValues(bottom = 80.dp), // Extra space for FAB
+            contentPadding = PaddingValues(bottom = 100.dp), // Extra space for FAB and navigation bar
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // Item 1: Top Blue Header
@@ -180,7 +196,21 @@ fun HomeScreen(
                 }
             }
 
-            // Item 2: AI Recommendation Banner Card (Warm Orange)
+            // Mini Stats Strip
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    StatCard(modifier = Modifier.weight(1f), title = "Avg Mastery", value = "$avgMastery%", color = BrandBlue)
+                    StatCard(modifier = Modifier.weight(1f), title = "Mastered", value = "$masteredTopics", color = SuccessGreen)
+                    StatCard(modifier = Modifier.weight(1f), title = "Total Topics", value = "$totalTopics", color = Color(0xFF475569))
+                }
+            }
+
+            // AI Recommendation Banner Card
             item {
                 Card(
                     shape = RoundedCornerShape(20.dp),
@@ -210,14 +240,8 @@ fun HomeScreen(
 
                         Spacer(modifier = Modifier.height(8.dp))
 
-                        val recoText = if (weakestTopic != null && weakestTopic.masteryScore > 0) {
-                            "Focus on '${weakestTopic.topicName}' (Mastery: ${weakestTopic.masteryScore}%). Practice to improve your score!"
-                        } else {
-                            "Get your custom study recommendation learning to master the next study task."
-                        }
-
                         Text(
-                            text = recoText,
+                            text = "Get a personalized study plan based on your quiz scores.",
                             fontSize = 14.sp,
                             color = Color.White.copy(alpha = 0.95f)
                         )
@@ -241,15 +265,33 @@ fun HomeScreen(
                 }
             }
 
-            // Item 3: Title "Study Topics"
+            // Title & Filter Chips
             item {
-                Text(
-                    text = "Study Topics",
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF1E293B),
-                    modifier = Modifier.padding(horizontal = 20.dp)
-                )
+                Column {
+                    Text(
+                        text = "Study Topics",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF1E293B),
+                        modifier = Modifier.padding(horizontal = 20.dp)
+                    )
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 20.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        val filters = listOf("All", "Needs Work", "Mastered")
+                        items(filters) { filterName ->
+                            FilterChip(
+                                text = filterName,
+                                isSelected = currentFilter == filterName,
+                                onClick = { learningVm.setTopicFilter(filterName) }
+                            )
+                        }
+                    }
+                }
             }
 
             // Items: Topic Progress Cards or Empty State
@@ -282,17 +324,68 @@ fun HomeScreen(
                             .padding(horizontal = 24.dp, vertical = 24.dp)
                     )
                 }
+            } else if (filteredTopics.isEmpty()) {
+                item {
+                    Text(
+                        text = "No topics match this filter.",
+                        color = Color(0xFF64748B),
+                        fontSize = 14.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 32.dp)
+                    )
+                }
             } else {
-                items(topics, key = { it.id }) { topic ->
+                items(filteredTopics, key = { it.id }) { topic ->
                     Box(modifier = Modifier.padding(horizontal = 20.dp)) {
                         TopicProgressItem(
                             topic = topic,
-                            onStartQuiz = { learningVm.navigateToQuiz(topic.id, topic.topicName, topic.difficultyLevel) }
+                            onStartQuiz = { learningVm.navigateToQuiz(topic.id, topic.topicName, topic.difficultyLevel) },
+                            onDelete = { learningVm.deleteTopic(topic.id) }
                         )
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+fun StatCard(modifier: Modifier = Modifier, title: String, value: String, color: Color) {
+    Card(
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        modifier = modifier
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            horizontalAlignment = Alignment.Start
+        ) {
+            Text(text = title, fontSize = 11.sp, color = Color(0xFF64748B), fontWeight = FontWeight.Medium)
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(text = value, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = color)
+        }
+    }
+}
+
+@Composable
+fun FilterChip(text: String, isSelected: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (isSelected) BrandBlue else Color(0xFFE2E8F0))
+            .clickable { onClick() }
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            color = if (isSelected) Color.White else Color(0xFF475569),
+            fontSize = 13.sp,
+            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+        )
     }
 }
 
@@ -367,13 +460,46 @@ fun AddTopicDialog(
 @Composable
 fun TopicProgressItem(
     topic: TopicProgress,
-    onStartQuiz: () -> Unit
+    onStartQuiz: () -> Unit,
+    onDelete: () -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
+    var showDeleteDialog by remember { mutableStateOf(false) }
+
     val cardBg by animateColorAsState(
         targetValue = if (expanded) Color(0xFFEFF6FF) else Color.White,
         label = "cardBg"
     )
+
+    val progressColor = when {
+        topic.masteryScore >= 75 -> SuccessGreen // Green
+        topic.masteryScore >= 40 -> FabBlue // Blue
+        else -> BrandAccent // Orange/Amber
+    }
+
+    if (showDeleteDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeleteDialog = false },
+            title = { Text("Delete Topic") },
+            text = { Text("Are you sure you want to delete '${topic.topicName}'? This action cannot be undone.") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onDelete()
+                        showDeleteDialog = false
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626))
+                ) {
+                    Text("Delete")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteDialog = false }) {
+                    Text("Cancel", color = Color(0xFF64748B))
+                }
+            }
+        )
+    }
 
     Card(
         shape = RoundedCornerShape(16.dp),
@@ -400,12 +526,24 @@ fun TopicProgressItem(
                     text = topic.topicName,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF1E293B)
+                    color = Color(0xFF1E293B),
+                    modifier = Modifier.weight(1f)
                 )
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     DifficultyChip(level = topic.difficultyLevel)
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    IconButton(
+                        onClick = { showDeleteDialog = true },
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Delete,
+                            contentDescription = "Delete Topic",
+                            tint = Color(0xFFEF4444),
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                     Icon(
                         imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
                         contentDescription = "Expand",
@@ -414,7 +552,7 @@ fun TopicProgressItem(
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -430,7 +568,7 @@ fun TopicProgressItem(
                     text = "${topic.masteryScore}%",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF2563EB)
+                    color = progressColor
                 )
             }
 
@@ -438,7 +576,7 @@ fun TopicProgressItem(
 
             LinearProgressIndicator(
                 progress = { topic.masteryScore / 100f },
-                color = Color(0xFF2563EB),
+                color = progressColor,
                 trackColor = Color(0xFFE2E8F0),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -463,7 +601,7 @@ fun TopicProgressItem(
                     Button(
                         onClick = onStartQuiz,
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB))
+                        colors = ButtonDefaults.buttonColors(containerColor = FabBlue)
                     ) {
                         Text("Start Quiz", fontWeight = FontWeight.Bold)
                     }

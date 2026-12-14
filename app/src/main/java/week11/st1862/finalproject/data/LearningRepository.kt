@@ -75,6 +75,16 @@ class LearningRepository(
         }
     }
 
+    suspend fun deleteTopic(topicId: String): Result<Unit> {
+        val collection = userTopicCollection() ?: return Result.failure(Exception("User not authenticated"))
+        return try {
+            collection.document(topicId).delete().await()
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     fun getTopicProgress(): Flow<List<TopicProgress>> = callbackFlow {
         val collection = userTopicCollection()
         if (collection == null) {

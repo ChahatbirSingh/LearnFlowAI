@@ -18,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -73,23 +74,38 @@ fun StudyPlanScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 16.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                IconButton(onClick = { learningVm.navigateToDashboard() }, enabled = !isGenerating) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Back",
-                        tint = if (isGenerating) Color.White.copy(alpha = 0.5f) else Color.White
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { learningVm.navigateToDashboard() }, enabled = !isGenerating) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back",
+                            tint = if (isGenerating) Color.White.copy(alpha = 0.5f) else Color.White
+                        )
+                    }
+
+                    Text(
+                        text = "Your Personalized AI Study Plan",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        modifier = Modifier.padding(start = 8.dp)
                     )
                 }
 
-                Text(
-                    text = "Your Personalized AI Study Plan",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                    modifier = Modifier.padding(start = 8.dp)
-                )
+                // Refresh Button
+                IconButton(
+                    onClick = { learningVm.generateStudyPlan() },
+                    enabled = !isGenerating && topics.isNotEmpty()
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Refresh,
+                        contentDescription = "Refresh Plan",
+                        tint = if (!isGenerating && topics.isNotEmpty()) Color.White else Color.White.copy(alpha = 0.5f)
+                    )
+                }
             }
         }
 
@@ -147,7 +163,7 @@ fun StudyPlanScreen(
                     }
                 } else {
                     val planText = latestPlan?.recommendationText
-                        ?: "Tap 'Regenerate AI Plan' below to let Gemini analyze your quiz performance and generate a custom AI study strategy!"
+                        ?: "Tap the refresh icon above to let Gemini analyze your quiz performance and generate a custom AI study strategy!"
 
                     Card(
                         shape = RoundedCornerShape(20.dp),

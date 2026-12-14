@@ -29,6 +29,9 @@ class LearningViewModel(
     private val _topics = MutableStateFlow<List<TopicProgress>>(emptyList())
     val topics: StateFlow<List<TopicProgress>> = _topics.asStateFlow()
 
+    private val _topicFilter = MutableStateFlow("All")
+    val topicFilter: StateFlow<String> = _topicFilter.asStateFlow()
+
     private val _latestPlan = MutableStateFlow<StudyPlan?>(null)
     val latestPlan: StateFlow<StudyPlan?> = _latestPlan.asStateFlow()
 
@@ -63,7 +66,6 @@ class LearningViewModel(
 
             launch {
                 repository.getTopicProgress().collect { topicList ->
-                    // Sort locally if desired, or keep as is.
                     _topics.value = topicList.sortedByDescending { it.lastPracticed }
                 }
             }
@@ -76,11 +78,24 @@ class LearningViewModel(
         }
     }
 
+    fun setTopicFilter(filter: String) {
+        _topicFilter.value = filter
+    }
+
     fun addCustomTopic(name: String, difficulty: String) {
         viewModelScope.launch {
             val result = repository.addCustomTopic(name, difficulty)
             result.onFailure {
                 _repoError.value = it.localizedMessage ?: "Failed to add custom topic"
+            }
+        }
+    }
+
+    fun deleteTopic(topicId: String) {
+        viewModelScope.launch {
+            val result = repository.deleteTopic(topicId)
+            result.onFailure {
+                _repoError.value = it.localizedMessage ?: "Failed to delete topic"
             }
         }
     }
