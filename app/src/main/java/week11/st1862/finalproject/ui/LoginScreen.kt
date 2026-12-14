@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -58,6 +59,7 @@ fun LoginScreen(vm: MainViewModel) {
     var password by rememberSaveable { mutableStateOf("") }
     var passwordVisible by rememberSaveable { mutableStateOf(false) }
     val message by vm.message.collectAsState()
+    val isLoading by vm.isLoading.collectAsState()
 
     Box(
         modifier = Modifier
@@ -117,6 +119,7 @@ fun LoginScreen(vm: MainViewModel) {
                 },
                 label = { Text("Email") },
                 singleLine = true,
+                enabled = !isLoading,
                 shape = RoundedCornerShape(12.dp),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 colors = OutlinedTextFieldDefaults.colors(
@@ -136,12 +139,13 @@ fun LoginScreen(vm: MainViewModel) {
                 },
                 label = { Text("Password") },
                 singleLine = true,
+                enabled = !isLoading,
                 shape = RoundedCornerShape(12.dp),
                 visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 trailingIcon = {
                     val image = if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff
-                    IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                    IconButton(onClick = { passwordVisible = !passwordVisible }, enabled = !isLoading) {
                         Icon(imageVector = image, contentDescription = "Toggle password visibility")
                     }
                 },
@@ -156,7 +160,7 @@ fun LoginScreen(vm: MainViewModel) {
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.Start
             ) {
-                TextButton(onClick = { /* Optional forgot password */ }) {
+                TextButton(onClick = { /* Optional forgot password */ }, enabled = !isLoading) {
                     Text(
                         text = "Forgot password?",
                         color = BrandBlue,
@@ -179,19 +183,29 @@ fun LoginScreen(vm: MainViewModel) {
 
             Button(
                 onClick = { vm.login(email, password) },
+                enabled = !isLoading,
                 shape = RoundedCornerShape(24.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = BrandBlue),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp)
             ) {
-                Text("LOGIN", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                if (isLoading) {
+                    CircularProgressIndicator(
+                        color = Color.White,
+                        modifier = Modifier.size(24.dp),
+                        strokeWidth = 2.dp
+                    )
+                } else {
+                    Text("LOGIN", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                }
             }
 
             Spacer(modifier = Modifier.height(12.dp))
 
             OutlinedButton(
                 onClick = { vm.signUp(email, password) },
+                enabled = !isLoading,
                 shape = RoundedCornerShape(24.dp),
                 modifier = Modifier
                     .fillMaxWidth()

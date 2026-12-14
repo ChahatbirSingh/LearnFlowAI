@@ -19,6 +19,9 @@ class MainViewModel(
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message
 
+    private val _isLoading = MutableStateFlow(false)
+    val isLoading: StateFlow<Boolean> = _isLoading
+
     private val authStateListener = FirebaseAuth.AuthStateListener { auth ->
         val user = auth.currentUser
         if (user != null) {
@@ -37,18 +40,28 @@ class MainViewModel(
         FirebaseAuth.getInstance().removeAuthStateListener(authStateListener)
     }
 
+    private fun isValidEmail(email: String): Boolean {
+        return android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()
+    }
+
     fun login(email: String, password: String) {
         if (email.isBlank() || password.isBlank()) {
             _message.value = "Please fill in all fields"
             return
         }
-        _uiState.value = UiState.Loading
+        if (!isValidEmail(email)) {
+            _message.value = "Please enter a valid email address"
+            return
+        }
+
+        _isLoading.value = true
+        _message.value = null
         viewModelScope.launch {
             val result = authRepository.signIn(email, password)
             result.onFailure { exception ->
                 _message.value = exception.localizedMessage ?: "Login failed"
-                _uiState.value = UiState.AuthRequired
             }
+            _isLoading.value = false
         }
     }
 
@@ -57,13 +70,23 @@ class MainViewModel(
             _message.value = "Please fill in all fields"
             return
         }
-        _uiState.value = UiState.Loading
+        if (!isValidEmail(email)) {
+            _message.value = "Please enter a valid email address"
+            return
+        }
+        if (password.length < 6) {
+            _message.value = "Password must be at least 6 characters long"
+            return
+        }
+
+        _isLoading.value = true
+        _message.value = null
         viewModelScope.launch {
             val result = authRepository.signUp(email, password)
             result.onFailure { exception ->
                 _message.value = exception.localizedMessage ?: "Sign up failed"
-                _uiState.value = UiState.AuthRequired
             }
+            _isLoading.value = false
         }
     }
 

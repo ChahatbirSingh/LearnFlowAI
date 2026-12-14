@@ -23,9 +23,9 @@ class LearningRepository(
     private fun userStudyPlanCollection() =
         userId?.let { uid -> firestore.collection("users").document(uid).collection("studyPlans") }
 
-    suspend fun seedDefaultTopicsIfEmpty() {
-        val collection = userTopicCollection() ?: return
-        try {
+    suspend fun seedDefaultTopicsIfEmpty(): Result<Unit> {
+        val collection = userTopicCollection() ?: return Result.failure(Exception("User not authenticated"))
+        return try {
             val snapshot = collection.get().await()
             if (snapshot.isEmpty) {
                 val defaultTopics = listOf(
@@ -38,8 +38,9 @@ class LearningRepository(
                     collection.document(topic.id).set(topic).await()
                 }
             }
+            Result.success(Unit)
         } catch (e: Exception) {
-            e.printStackTrace()
+            Result.failure(e)
         }
     }
 
@@ -67,9 +68,9 @@ class LearningRepository(
         awaitClose { registration.remove() }
     }
 
-    suspend fun updateTopicAfterQuiz(topicId: String, scorePercent: Int) {
-        val collection = userTopicCollection() ?: return
-        try {
+    suspend fun updateTopicAfterQuiz(topicId: String, scorePercent: Int): Result<Unit> {
+        val collection = userTopicCollection() ?: return Result.failure(Exception("User not authenticated"))
+        return try {
             val docRef = collection.document(topicId)
             val snapshot = docRef.get().await()
             val currentTopic = snapshot.toObject(TopicProgress::class.java)
@@ -89,22 +90,24 @@ class LearningRepository(
             )
 
             docRef.update(updated).await()
+            Result.success(Unit)
         } catch (e: Exception) {
-            e.printStackTrace()
+            Result.failure(e)
         }
     }
 
-    suspend fun saveStudyPlan(weakTopics: List<String>, recommendationText: String) {
-        val collection = userStudyPlanCollection() ?: return
-        try {
+    suspend fun saveStudyPlan(weakTopics: List<String>, recommendationText: String): Result<Unit> {
+        val collection = userStudyPlanCollection() ?: return Result.failure(Exception("User not authenticated"))
+        return try {
             val plan = StudyPlan(
                 weakTopics = weakTopics,
                 recommendationText = recommendationText,
                 createdAt = System.currentTimeMillis()
             )
             collection.add(plan).await()
+            Result.success(Unit)
         } catch (e: Exception) {
-            e.printStackTrace()
+            Result.failure(e)
         }
     }
 

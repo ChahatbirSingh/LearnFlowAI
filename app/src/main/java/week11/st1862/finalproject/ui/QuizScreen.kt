@@ -26,12 +26,15 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -64,6 +67,9 @@ fun QuizScreen(
     var correctAnswersCount by rememberSaveable { mutableIntStateOf(0) }
     var quizFinished by rememberSaveable { mutableStateOf(false) }
 
+    val isSubmitting by learningVm.isSubmittingQuiz.collectAsState()
+    val repoError by learningVm.repoError.collectAsState()
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -85,11 +91,11 @@ fun QuizScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                IconButton(onClick = { learningVm.navigateToDashboard() }) {
+                IconButton(onClick = { learningVm.navigateToDashboard() }, enabled = !isSubmitting) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = "Back",
-                        tint = Color.White
+                        tint = if (isSubmitting) Color.White.copy(alpha = 0.5f) else Color.White
                     )
                 }
 
@@ -105,6 +111,26 @@ fun QuizScreen(
         }
 
         Spacer(modifier = Modifier.height(12.dp))
+
+        if (!repoError.isNullOrEmpty()) {
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFFFEE2E2)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 8.dp)
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = "Error saving results:",
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFFDC2626)
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(text = repoError ?: "", color = Color(0xFF991B1B), fontSize = 14.sp)
+                }
+            }
+        }
 
         if (quizFinished) {
             val scorePercent = if (questions.isNotEmpty()) (correctAnswersCount * 100) / questions.size else 0
@@ -225,7 +251,7 @@ fun QuizScreen(
                                 .clip(RoundedCornerShape(24.dp))
                                 .background(optionBg)
                                 .border(2.dp, borderStroke, RoundedCornerShape(24.dp))
-                                .clickable { selectedOptionIndex = index }
+                                .clickable(enabled = !isSubmitting) { selectedOptionIndex = index }
                                 .padding(vertical = 16.dp, horizontal = 20.dp),
                             contentAlignment = Alignment.CenterStart
                         ) {
@@ -275,23 +301,32 @@ fun QuizScreen(
                             if (currentIndex + 1 < questions.size) {
                                 currentIndex++
                             } else {
-                                val scorePercent = (correctAnswersCount * 100) / questions.size
-                                learningVm.submitQuizResult(topicId, scorePercent)
-                                quizFinished = true
+                                val scorePercent = if (questions.isNotEmpty()) (correctAnswersCount * 100) / questions.size else 0
+                                learningVm.submitQuizResult(topicId, scorePercent) {
+                                    quizFinished = true
+                                }
                             }
                         },
-                        enabled = selectedOptionIndex != -1,
+                        enabled = selectedOptionIndex != -1 && !isSubmitting,
                         shape = RoundedCornerShape(20.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = BrandBlue),
                         modifier = Modifier
-                            .width(130.dp)
+                            .width(140.dp)
                             .height(48.dp)
                     ) {
-                        Text(
-                            text = if (currentIndex + 1 == questions.size) "Finish" else "Submit",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp
-                        )
+                        if (isSubmitting) {
+                            CircularProgressIndicator(
+                                color = Color.White,
+                                modifier = Modifier.size(24.dp),
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Text(
+                                text = if (currentIndex + 1 == questions.size) "Finish" else "Submit",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.sp
+                            )
+                        }
                     }
                 }
             }

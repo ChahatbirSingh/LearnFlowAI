@@ -11,28 +11,43 @@ class AIService {
         .generativeModel("gemini-2.5-flash")
 
     suspend fun generateAdaptiveStudyPlan(topics: List<TopicProgress>): String {
-        val formattedTopics = topics.joinToString("\n") { topic ->
+        val sortedTopics = topics.sortedBy { it.masteryScore }
+        val formattedTopics = sortedTopics.joinToString("\n") { topic ->
             "- ${topic.topicName}: Mastery Score = ${topic.masteryScore}%, Difficulty Level = ${topic.difficultyLevel}, Attempts = ${topic.attemptsCount}"
         }
 
+        val overallProgress = if (topics.isNotEmpty()) topics.sumOf { it.masteryScore } / topics.size else 0
+
         val prompt = """
             You are LearnFlowAI, an expert computer science tutor creating a personalized adaptive study plan.
+            The student has an overall mastery average of $overallProgress%.
             
-            Here is the student's current topic performance:
+            Here is the student's current topic performance (ordered from weakest to strongest):
             $formattedTopics
             
-            Based on these scores, generate a structured, clear, and encouraging study plan containing:
-            1. Priority Weak Topics (identify the topics that need the most improvement)
-            2. Why to Focus Here (brief explanation of why improving these areas will help them)
-            3. Step-by-Step Study Advice (actionable study tips for mastering these topics)
-            4. Recommended Next Quiz (which topic they should practice next)
+            Based on these scores, generate a structured, clear, and encouraging study plan.
+            DO NOT use markdown formatting like **bolding**, # headers, or *italics*. Return plain text only.
             
-            Keep the output concise, structured, and formatted clearly with bullet points.
+            Format your response exactly like this template:
+
+            PRIORITY WEAK TOPICS:
+            (List the 1 or 2 topics they need to focus on most)
+            
+            WHY TO FOCUS HERE:
+            (Briefly explain why improving these specific areas will help their overall CS understanding)
+            
+            STEP-BY-STEP STUDY ADVICE:
+            • (Actionable study tip 1)
+            • (Actionable study tip 2)
+            • (Actionable study tip 3)
+            
+            RECOMMENDED NEXT ACTION:
+            (Encourage them to take their next quiz on their weakest topic)
         """.trimIndent()
 
         return try {
             val response = generativeModel.generateContent(prompt)
-            response.text ?: "Unable to generate study plan at this time."
+            response.text?.trim() ?: "Unable to generate study plan at this time."
         } catch (e: Exception) {
             e.printStackTrace()
             "Error generating AI study plan: ${e.localizedMessage}"

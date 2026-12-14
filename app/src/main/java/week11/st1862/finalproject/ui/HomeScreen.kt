@@ -32,6 +32,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -48,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import week11.st1862.finalproject.model.TopicProgress
@@ -65,6 +67,7 @@ fun HomeScreen(
     email: String
 ) {
     val topics by learningVm.topics.collectAsState()
+    val repoError by learningVm.repoError.collectAsState()
     val weakestTopic = topics.minByOrNull { it.masteryScore }
 
     LazyColumn(
@@ -120,6 +123,28 @@ fun HomeScreen(
             }
         }
 
+        if (!repoError.isNullOrEmpty()) {
+            item {
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFFEE2E2)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(
+                            text = "Error:",
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFFDC2626)
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(text = repoError ?: "", color = Color(0xFF991B1B), fontSize = 14.sp)
+                    }
+                }
+            }
+        }
+
         // Item 2: AI Recommendation Banner Card (Warm Orange)
         item {
             Card(
@@ -167,7 +192,8 @@ fun HomeScreen(
                     Button(
                         onClick = { learningVm.navigateToStudyPlan() },
                         shape = RoundedCornerShape(20.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E293B))
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E293B)),
+                        enabled = topics.isNotEmpty()
                     ) {
                         Text(
                             text = "AI Study Plan",
@@ -191,13 +217,44 @@ fun HomeScreen(
             )
         }
 
-        // Items: Topic Progress Cards
-        items(topics, key = { it.id }) { topic ->
-            Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                TopicProgressItem(
-                    topic = topic,
-                    onStartQuiz = { learningVm.navigateToQuiz(topic.id, topic.topicName) }
+        // Items: Topic Progress Cards or Empty State
+        if (topics.isEmpty() && repoError.isNullOrEmpty()) {
+            item {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 40.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    CircularProgressIndicator(color = BrandBlue, modifier = Modifier.size(36.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text(
+                        text = "Loading your topics from Firestore...",
+                        color = Color(0xFF64748B),
+                        fontSize = 14.sp
+                    )
+                }
+            }
+        } else if (topics.isEmpty() && !repoError.isNullOrEmpty()) {
+            item {
+                Text(
+                    text = "Unable to load topics. Please try logging out and in again.",
+                    color = Color(0xFF64748B),
+                    fontSize = 14.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = 24.dp)
                 )
+            }
+        } else {
+            items(topics, key = { it.id }) { topic ->
+                Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                    TopicProgressItem(
+                        topic = topic,
+                        onStartQuiz = { learningVm.navigateToQuiz(topic.id, topic.topicName) }
+                    )
+                }
             }
         }
     }

@@ -34,12 +34,21 @@ class LearningViewModel(
     private val _isGeneratingPlan = MutableStateFlow(false)
     val isGeneratingPlan: StateFlow<Boolean> = _isGeneratingPlan.asStateFlow()
 
+    private val _isSubmittingQuiz = MutableStateFlow(false)
+    val isSubmittingQuiz: StateFlow<Boolean> = _isSubmittingQuiz.asStateFlow()
+
     private val _aiError = MutableStateFlow<String?>(null)
     val aiError: StateFlow<String?> = _aiError.asStateFlow()
 
+    private val _repoError = MutableStateFlow<String?>(null)
+    val repoError: StateFlow<String?> = _repoError.asStateFlow()
+
     fun loadUserData() {
         viewModelScope.launch {
-            repository.seedDefaultTopicsIfEmpty()
+            val result = repository.seedDefaultTopicsIfEmpty()
+            result.onFailure {
+                _repoError.value = it.localizedMessage ?: "Failed to load topics"
+            }
 
             launch {
                 repository.getTopicProgress().collect { topicList ->
@@ -70,9 +79,18 @@ class LearningViewModel(
         }
     }
 
-    fun submitQuizResult(topicId: String, scorePercent: Int) {
+    fun submitQuizResult(topicId: String, scorePercent: Int, onSuccess: () -> Unit) {
+        _isSubmittingQuiz.value = true
+        _repoError.value = null
         viewModelScope.launch {
-            repository.updateTopicAfterQuiz(topicId, scorePercent)
+            val result = repository.updateTopicAfterQuiz(topicId, scorePercent)
+            result.onSuccess {
+                onSuccess()
+            }
+            result.onFailure {
+                _repoError.value = it.localizedMessage ?: "Failed to save quiz results."
+            }
+            _isSubmittingQuiz.value = false
         }
     }
 
@@ -88,7 +106,10 @@ class LearningViewModel(
                     .map { it.topicName }
                     .ifEmpty { listOf(_topics.value.minByOrNull { it.masteryScore }?.topicName ?: "Arrays") }
 
-                repository.saveStudyPlan(weakTopics, recommendation)
+                val result = repository.saveStudyPlan(weakTopics, recommendation)
+                result.onFailure {
+                    _aiError.value = "Failed to save study plan to database."
+                }
             } catch (e: Exception) {
                 _aiError.value = e.localizedMessage ?: "Failed to generate study plan"
             } finally {
