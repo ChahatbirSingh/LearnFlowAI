@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import week11.st1862.finalproject.data.AIService
 import week11.st1862.finalproject.data.LearningRepository
+import week11.st1862.finalproject.model.QuizQuestion
 import week11.st1862.finalproject.model.StudyPlan
 import week11.st1862.finalproject.model.TopicProgress
 
@@ -34,14 +35,24 @@ class LearningViewModel(
     private val _isGeneratingPlan = MutableStateFlow(false)
     val isGeneratingPlan: StateFlow<Boolean> = _isGeneratingPlan.asStateFlow()
 
-    private val _isSubmittingQuiz = MutableStateFlow(false)
-    val isSubmittingQuiz: StateFlow<Boolean> = _isSubmittingQuiz.asStateFlow()
-
     private val _aiError = MutableStateFlow<String?>(null)
     val aiError: StateFlow<String?> = _aiError.asStateFlow()
 
     private val _repoError = MutableStateFlow<String?>(null)
     val repoError: StateFlow<String?> = _repoError.asStateFlow()
+
+    // Dynamic Quiz States
+    private val _quizQuestions = MutableStateFlow<List<QuizQuestion>>(emptyList())
+    val quizQuestions: StateFlow<List<QuizQuestion>> = _quizQuestions.asStateFlow()
+
+    private val _isGeneratingQuiz = MutableStateFlow(false)
+    val isGeneratingQuiz: StateFlow<Boolean> = _isGeneratingQuiz.asStateFlow()
+
+    private val _isSubmittingQuiz = MutableStateFlow(false)
+    val isSubmittingQuiz: StateFlow<Boolean> = _isSubmittingQuiz.asStateFlow()
+
+    private val _quizError = MutableStateFlow<String?>(null)
+    val quizError: StateFlow<String?> = _quizError.asStateFlow()
 
     fun loadUserData() {
         viewModelScope.launch {
@@ -52,7 +63,8 @@ class LearningViewModel(
 
             launch {
                 repository.getTopicProgress().collect { topicList ->
-                    _topics.value = topicList
+                    // Sort locally if desired, or keep as is.
+                    _topics.value = topicList.sortedByDescending { it.lastPracticed }
                 }
             }
 
@@ -64,12 +76,39 @@ class LearningViewModel(
         }
     }
 
+    fun addCustomTopic(name: String, difficulty: String) {
+        viewModelScope.launch {
+            val result = repository.addCustomTopic(name, difficulty)
+            result.onFailure {
+                _repoError.value = it.localizedMessage ?: "Failed to add custom topic"
+            }
+        }
+    }
+
     fun navigateToDashboard() {
         _currentScreen.value = Screen.Dashboard
     }
 
-    fun navigateToQuiz(topicId: String, topicName: String) {
+    fun navigateToQuiz(topicId: String, topicName: String, difficulty: String) {
         _currentScreen.value = Screen.Quiz(topicId, topicName)
+        generateQuiz(topicName, difficulty)
+    }
+
+    private fun generateQuiz(topicName: String, difficulty: String) {
+        _isGeneratingQuiz.value = true
+        _quizError.value = null
+        _quizQuestions.value = emptyList()
+
+        viewModelScope.launch {
+            try {
+                val questions = aiService.generateQuizQuestions(topicName, difficulty)
+                _quizQuestions.value = questions
+            } catch (e: Exception) {
+                _quizError.value = e.localizedMessage ?: "Failed to generate quiz. Please try again."
+            } finally {
+                _isGeneratingQuiz.value = false
+            }
+        }
     }
 
     fun navigateToStudyPlan() {
@@ -104,7 +143,7 @@ class LearningViewModel(
                 val weakTopics = _topics.value
                     .filter { it.masteryScore < 70 }
                     .map { it.topicName }
-                    .ifEmpty { listOf(_topics.value.minByOrNull { it.masteryScore }?.topicName ?: "Arrays") }
+                    .ifEmpty { listOf(_topics.value.minByOrNull { it.masteryScore }?.topicName ?: "General") }
 
                 val result = repository.saveStudyPlan(weakTopics, recommendation)
                 result.onFailure {

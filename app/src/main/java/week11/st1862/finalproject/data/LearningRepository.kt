@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
 import week11.st1862.finalproject.model.StudyPlan
 import week11.st1862.finalproject.model.TopicProgress
+import java.util.UUID
 
 class LearningRepository(
     private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance(),
@@ -28,16 +29,46 @@ class LearningRepository(
         return try {
             val snapshot = collection.get().await()
             if (snapshot.isEmpty) {
-                val defaultTopics = listOf(
-                    TopicProgress(id = "arrays", topicName = "Arrays", masteryScore = 0, difficultyLevel = "Easy", attemptsCount = 0),
-                    TopicProgress(id = "linked_lists", topicName = "Linked Lists", masteryScore = 0, difficultyLevel = "Easy", attemptsCount = 0),
-                    TopicProgress(id = "recursion", topicName = "Recursion", masteryScore = 0, difficultyLevel = "Easy", attemptsCount = 0),
-                    TopicProgress(id = "sorting", topicName = "Sorting Algorithms", masteryScore = 0, difficultyLevel = "Easy", attemptsCount = 0)
+                val newTopics = listOf(
+                    "World History",
+                    "Human Biology",
+                    "Personal Finance",
+                    "Psychology Basics",
+                    "Astronomy & Space",
+                    "Climate & Environment",
+                    "Basic Economics",
+                    "Nutrition & Health",
+                    "Digital Literacy",
+                    "Critical Thinking"
                 )
+
+                val defaultTopics = newTopics.map { name ->
+                    val id = name.replace(" ", "_").lowercase()
+                    TopicProgress(id = id, topicName = name, masteryScore = 0, difficultyLevel = "Easy", attemptsCount = 0)
+                }
+
                 for (topic in defaultTopics) {
                     collection.document(topic.id).set(topic).await()
                 }
             }
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun addCustomTopic(name: String, difficulty: String): Result<Unit> {
+        val collection = userTopicCollection() ?: return Result.failure(Exception("User not authenticated"))
+        return try {
+            val safeId = name.replace(Regex("[^a-zA-Z0-9]"), "_").lowercase() + "_" + UUID.randomUUID().toString().substring(0, 5)
+            val topic = TopicProgress(
+                id = safeId,
+                topicName = name,
+                masteryScore = 0,
+                difficultyLevel = difficulty,
+                attemptsCount = 0
+            )
+            collection.document(topic.id).set(topic).await()
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)

@@ -198,9 +198,9 @@ fun StudyPlanScreen(
                 Button(
                     onClick = {
                         if (weakestTopic != null) {
-                            learningVm.navigateToQuiz(weakestTopic.id, weakestTopic.topicName)
+                            learningVm.navigateToQuiz(weakestTopic.id, weakestTopic.topicName, weakestTopic.difficultyLevel)
                         } else {
-                            learningVm.navigateToQuiz("arrays", "Arrays")
+                            learningVm.navigateToQuiz("arrays", "Arrays", "Easy")
                         }
                     },
                     enabled = !isGenerating,

@@ -25,19 +25,25 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -59,6 +65,7 @@ import week11.st1862.finalproject.viewmodel.MainViewModel
 private val BrandBlue = Color(0xFF1E3A5F)
 private val BrandAccent = Color(0xFFF97316)
 private val BackgroundSlate = Color(0xFFF8FAFC)
+private val FabBlue = Color(0xFF2563EB)
 
 @Composable
 fun HomeScreen(
@@ -70,194 +77,291 @@ fun HomeScreen(
     val repoError by learningVm.repoError.collectAsState()
     val weakestTopic = topics.minByOrNull { it.masteryScore }
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(BackgroundSlate)
-            .navigationBarsPadding(),
-        contentPadding = PaddingValues(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        // Item 1: Top Blue Header
-        item {
-            Surface(
-                color = BrandBlue,
-                shape = RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-            ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text(
-                                text = "Welcome back!",
-                                fontSize = 22.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White
-                            )
-                            Text(
-                                text = email,
-                                fontSize = 13.sp,
-                                color = Color.White.copy(alpha = 0.8f)
-                            )
-                        }
+    var showAddDialog by remember { mutableStateOf(false) }
 
-                        IconButton(
-                            onClick = { mainVm.logout() }
+    if (showAddDialog) {
+        AddTopicDialog(
+            onDismiss = { showAddDialog = false },
+            onAdd = { name, diff ->
+                learningVm.addCustomTopic(name, diff)
+                showAddDialog = false
+            }
+        )
+    }
+
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = { showAddDialog = true },
+                containerColor = FabBlue,
+                modifier = Modifier.navigationBarsPadding()
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = "Add Topic",
+                    tint = Color.White
+                )
+            }
+        }
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(BackgroundSlate)
+                .padding(innerPadding), // Uses Scaffold innerPadding
+            contentPadding = PaddingValues(bottom = 80.dp), // Extra space for FAB
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            // Item 1: Top Blue Header
+            item {
+                Surface(
+                    color = BrandBlue,
+                    shape = RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ExitToApp,
-                                contentDescription = "Logout",
-                                tint = Color.White
-                            )
+                            Column {
+                                Text(
+                                    text = "Welcome back!",
+                                    fontSize = 22.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
+                                Text(
+                                    text = email,
+                                    fontSize = 13.sp,
+                                    color = Color.White.copy(alpha = 0.8f)
+                                )
+                            }
+
+                            IconButton(
+                                onClick = { mainVm.logout() }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ExitToApp,
+                                    contentDescription = "Logout",
+                                    tint = Color.White
+                                )
+                            }
                         }
                     }
                 }
             }
-        }
 
-        if (!repoError.isNullOrEmpty()) {
+            if (!repoError.isNullOrEmpty()) {
+                item {
+                    Card(
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFFFEE2E2)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp)
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Text(
+                                text = "Error:",
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFFDC2626)
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(text = repoError ?: "", color = Color(0xFF991B1B), fontSize = 14.sp)
+                        }
+                    }
+                }
+            }
+
+            // Item 2: AI Recommendation Banner Card (Warm Orange)
             item {
                 Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color(0xFFFEE2E2)),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = BrandAccent),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp)
                 ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
+                    Column(
+                        modifier = Modifier.padding(20.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.AutoAwesome,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(24.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "AI Recommended Next Step",
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        val recoText = if (weakestTopic != null && weakestTopic.masteryScore > 0) {
+                            "Focus on '${weakestTopic.topicName}' (Mastery: ${weakestTopic.masteryScore}%). Practice to improve your score!"
+                        } else {
+                            "Get your custom study recommendation learning to master the next study task."
+                        }
+
                         Text(
-                            text = "Error:",
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFFDC2626)
+                            text = recoText,
+                            fontSize = 14.sp,
+                            color = Color.White.copy(alpha = 0.95f)
                         )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(text = repoError ?: "", color = Color(0xFF991B1B), fontSize = 14.sp)
+
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        Button(
+                            onClick = { learningVm.navigateToStudyPlan() },
+                            shape = RoundedCornerShape(20.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E293B)),
+                            enabled = topics.isNotEmpty()
+                        ) {
+                            Text(
+                                text = "AI Study Plan",
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp
+                            )
+                        }
                     }
                 }
             }
-        }
 
-        // Item 2: AI Recommendation Banner Card (Warm Orange)
-        item {
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = BrandAccent),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
-            ) {
-                Column(
-                    modifier = Modifier.padding(20.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.AutoAwesome,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(24.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "AI Recommended Next Step",
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
-                        )
-                    }
+            // Item 3: Title "Study Topics"
+            item {
+                Text(
+                    text = "Study Topics",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF1E293B),
+                    modifier = Modifier.padding(horizontal = 20.dp)
+                )
+            }
 
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    val recoText = if (weakestTopic != null && weakestTopic.masteryScore > 0) {
-                        "Focus on '${weakestTopic.topicName}' (Mastery: ${weakestTopic.masteryScore}%). Practice to improve your score!"
-                    } else {
-                        "Get your custom study recommendation learning to master the next study task."
-                    }
-
-                    Text(
-                        text = recoText,
-                        fontSize = 14.sp,
-                        color = Color.White.copy(alpha = 0.95f)
-                    )
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Button(
-                        onClick = { learningVm.navigateToStudyPlan() },
-                        shape = RoundedCornerShape(20.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E293B)),
-                        enabled = topics.isNotEmpty()
+            // Items: Topic Progress Cards or Empty State
+            if (topics.isEmpty() && repoError.isNullOrEmpty()) {
+                item {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 40.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
+                        CircularProgressIndicator(color = BrandBlue, modifier = Modifier.size(36.dp))
+                        Spacer(modifier = Modifier.height(16.dp))
                         Text(
-                            text = "AI Study Plan",
-                            color = Color.White,
-                            fontWeight = FontWeight.Bold,
+                            text = "Loading your topics from Firestore...",
+                            color = Color(0xFF64748B),
                             fontSize = 14.sp
                         )
                     }
                 }
-            }
-        }
-
-        // Item 3: Title "Study Topics"
-        item {
-            Text(
-                text = "Study Topics",
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFF1E293B),
-                modifier = Modifier.padding(horizontal = 20.dp)
-            )
-        }
-
-        // Items: Topic Progress Cards or Empty State
-        if (topics.isEmpty() && repoError.isNullOrEmpty()) {
-            item {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 40.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    CircularProgressIndicator(color = BrandBlue, modifier = Modifier.size(36.dp))
-                    Spacer(modifier = Modifier.height(16.dp))
+            } else if (topics.isEmpty() && !repoError.isNullOrEmpty()) {
+                item {
                     Text(
-                        text = "Loading your topics from Firestore...",
+                        text = "Unable to load topics. Please try logging out and in again.",
                         color = Color(0xFF64748B),
-                        fontSize = 14.sp
+                        fontSize = 14.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp, vertical = 24.dp)
                     )
                 }
-            }
-        } else if (topics.isEmpty() && !repoError.isNullOrEmpty()) {
-            item {
-                Text(
-                    text = "Unable to load topics. Please try logging out and in again.",
-                    color = Color(0xFF64748B),
-                    fontSize = 14.sp,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp, vertical = 24.dp)
-                )
-            }
-        } else {
-            items(topics, key = { it.id }) { topic ->
-                Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                    TopicProgressItem(
-                        topic = topic,
-                        onStartQuiz = { learningVm.navigateToQuiz(topic.id, topic.topicName) }
-                    )
+            } else {
+                items(topics, key = { it.id }) { topic ->
+                    Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                        TopicProgressItem(
+                            topic = topic,
+                            onStartQuiz = { learningVm.navigateToQuiz(topic.id, topic.topicName, topic.difficultyLevel) }
+                        )
+                    }
                 }
             }
         }
     }
+}
+
+@Composable
+fun AddTopicDialog(
+    onDismiss: () -> Unit,
+    onAdd: (String, String) -> Unit
+) {
+    var name by remember { mutableStateOf("") }
+    var difficulty by remember { mutableStateOf("Easy") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Create Custom Topic", fontWeight = FontWeight.Bold, color = Color(0xFF1E293B)) },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Topic Name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                Text("Starting Difficulty:", fontSize = 14.sp, color = Color(0xFF64748B))
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    listOf("Easy", "Medium", "Hard").forEach { level ->
+                        val isSelected = difficulty == level
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(horizontal = 4.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (isSelected) FabBlue else Color(0xFFF1F5F9))
+                                .clickable { difficulty = level }
+                                .padding(vertical = 12.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = level,
+                                color = if (isSelected) Color.White else Color(0xFF475569),
+                                fontSize = 14.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { if (name.isNotBlank()) onAdd(name.trim(), difficulty) },
+                colors = ButtonDefaults.buttonColors(containerColor = FabBlue),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text("Add Topic", fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", color = Color(0xFF64748B))
+            }
+        }
+    )
 }
 
 @Composable

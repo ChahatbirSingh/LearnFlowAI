@@ -29,7 +29,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -38,7 +37,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -46,9 +44,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import week11.st1862.finalproject.model.QuizBank
 import week11.st1862.finalproject.viewmodel.LearningViewModel
 
 private val HeaderBlue = Color(0xFF1E3A5F)
@@ -61,11 +59,14 @@ fun QuizScreen(
     topicName: String,
     learningVm: LearningViewModel
 ) {
-    val questions = remember(topicId) { QuizBank.getQuestionsForTopic(topicId) }
-    var currentIndex by rememberSaveable { mutableIntStateOf(0) }
-    var selectedOptionIndex by rememberSaveable { mutableIntStateOf(-1) }
-    var correctAnswersCount by rememberSaveable { mutableIntStateOf(0) }
-    var quizFinished by rememberSaveable { mutableStateOf(false) }
+    val questions by learningVm.quizQuestions.collectAsState()
+    val isGenerating by learningVm.isGeneratingQuiz.collectAsState()
+    val quizError by learningVm.quizError.collectAsState()
+
+    var currentIndex by rememberSaveable(topicId) { mutableIntStateOf(0) }
+    var selectedOptionIndex by rememberSaveable(topicId) { mutableIntStateOf(-1) }
+    var correctAnswersCount by rememberSaveable(topicId) { mutableIntStateOf(0) }
+    var quizFinished by rememberSaveable(topicId) { mutableStateOf(false) }
 
     val isSubmitting by learningVm.isSubmittingQuiz.collectAsState()
     val repoError by learningVm.repoError.collectAsState()
@@ -106,11 +107,60 @@ fun QuizScreen(
                     color = Color.White
                 )
 
-                DifficultyChip(level = "Medium")
+                DifficultyChip(level = "Quiz")
             }
         }
 
         Spacer(modifier = Modifier.height(12.dp))
+
+        if (isGenerating) {
+            Column(
+                modifier = Modifier.fillMaxSize().padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                CircularProgressIndicator(color = BrandBlue, modifier = Modifier.size(48.dp))
+                Spacer(modifier = Modifier.height(24.dp))
+                Text(
+                    text = "Gemini AI is generating your personalized quiz...",
+                    color = Color(0xFF64748B),
+                    fontSize = 16.sp,
+                    textAlign = TextAlign.Center
+                )
+            }
+            return@Column
+        }
+
+        if (!quizError.isNullOrEmpty()) {
+            Column(
+                modifier = Modifier.fillMaxSize().padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFFEE2E2)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text("Generation Error", fontWeight = FontWeight.Bold, color = Color(0xFFDC2626), fontSize = 18.sp)
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(text = quizError ?: "", color = Color(0xFF991B1B), textAlign = TextAlign.Center)
+                        Spacer(modifier = Modifier.height(24.dp))
+                        Button(
+                            onClick = { learningVm.navigateToDashboard() },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626))
+                        ) {
+                            Text("Go Back")
+                        }
+                    }
+                }
+            }
+            return@Column
+        }
 
         if (!repoError.isNullOrEmpty()) {
             Card(
@@ -202,7 +252,7 @@ fun QuizScreen(
                     }
                 }
             }
-        } else {
+        } else if (questions.isNotEmpty()) {
             val currentQuestion = questions.getOrNull(currentIndex) ?: questions.first()
 
             Column(

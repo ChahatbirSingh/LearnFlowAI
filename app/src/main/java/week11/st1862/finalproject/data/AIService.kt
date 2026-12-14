@@ -3,6 +3,8 @@ package week11.st1862.finalproject.data
 import com.google.firebase.Firebase
 import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.GenerativeBackend
+import org.json.JSONArray
+import week11.st1862.finalproject.model.QuizQuestion
 import week11.st1862.finalproject.model.TopicProgress
 
 class AIService {
@@ -19,7 +21,7 @@ class AIService {
         val overallProgress = if (topics.isNotEmpty()) topics.sumOf { it.masteryScore } / topics.size else 0
 
         val prompt = """
-            You are LearnFlowAI, an expert computer science tutor creating a personalized adaptive study plan.
+            You are LearnFlowAI, an expert tutor creating a personalized adaptive study plan.
             The student has an overall mastery average of $overallProgress%.
             
             Here is the student's current topic performance (ordered from weakest to strongest):
@@ -34,7 +36,7 @@ class AIService {
             (List the 1 or 2 topics they need to focus on most)
             
             WHY TO FOCUS HERE:
-            (Briefly explain why improving these specific areas will help their overall CS understanding)
+            (Briefly explain why improving these specific areas will help their overall understanding)
             
             STEP-BY-STEP STUDY ADVICE:
             • (Actionable study tip 1)
@@ -52,5 +54,64 @@ class AIService {
             e.printStackTrace()
             "Error generating AI study plan: ${e.localizedMessage}"
         }
+    }
+
+    suspend fun generateQuizQuestions(topicName: String, difficulty: String): List<QuizQuestion> {
+        val prompt = """
+            You are LearnFlowAI, an expert educational tutor. Generate a 5-question multiple-choice quiz about "$topicName" at a "$difficulty" difficulty level.
+            
+            Respond ONLY with a valid JSON array of objects. Do not wrap it in markdown or add conversational text.
+            Format exactly like this:
+            [
+              {
+                "question": "The question text here?",
+                "options": ["Option A", "Option B", "Option C", "Option D"],
+                "correctIndex": 0,
+                "explanation": "Brief explanation of why this is correct."
+              }
+            ]
+        """.trimIndent()
+
+        val response = generativeModel.generateContent(prompt)
+        val text = response.text?.trim() ?: throw Exception("Empty response from AI")
+
+        // Safely extract JSON array in case Gemini adds conversational filler
+        val startIndex = text.indexOf('[')
+        val endIndex = text.lastIndexOf(']')
+        if (startIndex == -1 || endIndex == -1) {
+            throw Exception("Invalid response format from AI")
+        }
+
+        val jsonString = text.substring(startIndex, endIndex + 1)
+        val questions = mutableListOf<QuizQuestion>()
+
+        try {
+            val jsonArray = JSONArray(jsonString)
+            for (i in 0 until jsonArray.length()) {
+                val jsonObj = jsonArray.getJSONObject(i)
+                val optionsArray = jsonObj.getJSONArray("options")
+                val options = mutableListOf<String>()
+                for (j in 0 until optionsArray.length()) {
+                    options.add(optionsArray.getString(j))
+                }
+                questions.add(
+                    QuizQuestion(
+                        question = jsonObj.getString("question"),
+                        options = options,
+                        correctIndex = jsonObj.getInt("correctIndex"),
+                        explanation = jsonObj.getString("explanation")
+                    )
+                )
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+            throw Exception("Failed to parse quiz questions.")
+        }
+
+        if (questions.isEmpty()) {
+            throw Exception("No questions were generated.")
+        }
+
+        return questions
     }
 }
