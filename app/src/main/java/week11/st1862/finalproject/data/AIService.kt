@@ -8,7 +8,7 @@ import week11.st1862.finalproject.model.TopicProgress
 class AIService {
 
     private val generativeModel = Firebase.ai(backend = GenerativeBackend.googleAI())
-        .generativeModel("gemini-2.5-flash")
+        .generativeModel("gemini-3.5-flash-lite")
 
     suspend fun generateAdaptiveStudyPlan(topics: List<TopicProgress>): String {
         val sortedTopics = topics.sortedBy { it.masteryScore }
